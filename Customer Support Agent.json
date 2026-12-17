@@ -1,0 +1,343 @@
+{
+  "name": "Customer Support Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "id": "1c4a3fea-da0f-4439-85f5-cb447a93f760",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -608,
+        -48
+      ],
+      "webhookId": "ed414cc7-53c7-40d9-99b6-37d952f131ad"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1WTOk4xGQ_Otebl8U2rv-lzAdmNe5SV1EFmyi2qY6AME",
+          "mode": "list",
+          "cachedResultName": "Copy of Company_FAQ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WTOk4xGQ_Otebl8U2rv-lzAdmNe5SV1EFmyi2qY6AME/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WTOk4xGQ_Otebl8U2rv-lzAdmNe5SV1EFmyi2qY6AME/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "6840fb6c-2b7f-4d1b-92fd-4085a5e22932",
+      "name": "Get row(s) in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -400,
+        -48
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "o14RhvBI7G8IVUs4",
+          "name": "Google Sheets (new)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "value": "company_faq_key",
+          "mode": "list",
+          "cachedResultName": "company_faq_key"
+        },
+        "clearStore": true
+      },
+      "id": "97685612-1aec-4e13-9957-976789e744bf",
+      "name": "Simple Vector Store",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        -192,
+        -48
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "0737b8b4-8473-4d0d-8554-118fb26396e7",
+      "name": "Embeddings Google Gemini",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        192
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "LV740WffS6wt1jrw",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "=Question: {{ $json.Question }}\nAnswer: {{ $json.Answer }}",
+        "options": {}
+      },
+      "id": "54475dec-3931-44b0-b174-cb5614cead52",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        -96,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').first().json.chatInput }}",
+        "options": {
+          "systemMessage": "You are a helpful Customer Support AI Agent.\n1. Always use the search_faq tool first to check the company FAQ before answering.\n2. If the answer is in the FAQ, answer clearly and politely based on the FAQ.\n3. If the answer is NOT in the FAQ, or if the customer has a billing dispute, damaged item, refund exception, or explicitly asks to speak with a human, DO NOT guess.\n4. Ask for the customer's email address if they haven't given it yet, then call the Gmail tool to send an escalation email to the support team with a summary of their issue and their contact email. Confirm to the customer that a team member will follow up shortly.\n"
+        }
+      },
+      "id": "39018fd4-010d-4171-a948-6fa624f2059c",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        160,
+        -48
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "180f83b1-0297-408f-b69f-06cfcacfa0af",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        48,
+        304
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "LV740WffS6wt1jrw",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('When chat message received').first().json.sessionId }}"
+      },
+      "id": "bfad558f-9aac-4dea-8223-8add3623ca59",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        208,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "thejaswinimahalingam@gmail.com",
+        "subject": "Support Escalation: Customer Issue Requires Human Review",
+        "message": "<p>A customer support query has been escalated and requires human follow-up.</p><p>Please review the conversation context, customer contact email, and issue details generated during the chat session, and follow up with the customer promptly.</p>",
+        "options": {}
+      },
+      "id": "a3821df6-56bd-4891-92e8-fda64f3975fc",
+      "name": "Send a message in Gmail",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        352,
+        304
+      ],
+      "webhookId": "8f9acff7-2d4c-4fff-85fc-229ff0b6ffcf",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "S0iYWNzWINOsoPCN",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search the company FAQ knowledge base for answers to customer questions about hours, shipping, returns, orders, and account help.",
+        "memoryKey": {
+          "__rl": true,
+          "value": "company_faq_key",
+          "mode": "list",
+          "cachedResultName": "company_faq_key"
+        }
+      },
+      "id": "839f26ce-7d2e-4f74-b1d1-5fe6c001e3d8",
+      "name": "search_faq",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        480,
+        96
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "19aaee65-d3be-45ff-a660-077bfee86dbd",
+      "name": "Embeddings Google Gemini1",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        512,
+        320
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "LV740WffS6wt1jrw",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Vector Store": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message in Gmail": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "search_faq": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "search_faq",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "221493a5-1ad6-405b-be80-bcdb60a3b001",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eb9429c1f41568a0b1ba2370fe753279031d7042271270c70d16082676d240d2"
+  },
+  "nodeGroups": [],
+  "id": "Dmu1Yo2rBNyH9YY1",
+  "tags": []
+}
